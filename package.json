@@ -1,0 +1,21 @@
+{
+  "name": "context-budget",
+  "version": "0.1.0",
+  "description": "Choose whole Markdown sections that fit a UTF-8 byte limit, preserving required context.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "license": "MIT",
+  "scripts": {
+    "demo": "node cli.mjs docs/example.json --report",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "verify": "npm run check && npm test && npm run demo"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}
