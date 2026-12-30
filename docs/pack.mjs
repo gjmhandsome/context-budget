@@ -86,17 +86,20 @@ export function decodeProject(data) {
   return readProject(source);
 }
 
-/**
- * For each priority total, store the cheapest attainable subset.
- * Older sections occupy higher mask bits to break exact ties by input order.
- * Loop backwards so no section can be taken twice.
- * @param {Project} value
- */
-export function pack(value) {
-  const {limit,blocks} = validate(value);
-  const items = blocks.map((block, index) => ({
+/** Older sections occupy higher mask bits to break ties by input order.
+ * @param {Block[]} blocks */
+function measure(blocks) {
+  return blocks.map((block, index) => ({
     ...block, size:bytes(markdown(block)), bit:1n << BigInt(blocks.length-index-1)
   }));
+}
+
+/**
+ * Keep the cheapest subset for each priority total. Loop backwards
+ * so no section can be taken twice.
+ * @param {ReturnType<typeof measure>} items @param {number} limit
+ */
+function choices(items, limit) {
   const pins = items.filter(block=>block.mode === 'pin');
   const required = pins.reduce((sum,b)=>sum + b.size, 0);
   const shortfall = Math.max(0, required - limit);
@@ -119,6 +122,14 @@ export function pack(value) {
       }
     }
   }
+  return {required, shortfall, best};
+}
+
+/** @param {Project} value */
+export function pack(value) {
+  const {blocks,limit} = validate(value);
+  const items = measure(blocks);
+  const {required,shortfall,best} = choices(items,limit);
   const chosen = best.at(-1)?.mask ?? 0n;
   let output = '', score = 0, used = 0;
   const sections = items.map(block => {
@@ -134,4 +145,52 @@ export function pack(value) {
     return {id, size, include, reason};
   });
   return { limit, used, required, shortfall, score, sections, output };
+}
+
+/**
+ * Find the first limit at or above the current one where this section is selected
+ * without changing any modes. A particular section may disappear at a larger
+ * limit, so binary search on its inclusion would give the wrong answer.
+ * @param {Project} value @param {string} id
+ */
+export function fit(value, id) {
+  const {blocks,limit} = validate(value);
+  const items = measure(blocks);
+  const target = items.find(b => b.id === id);
+  if (!target) throw new InputError('Choose an existing section ID.');
+  const {required,best} = choices(items,MAX_BYTES);
+  const pins = items.reduce((mask,b) => b.mode === 'pin' ? mask | b.bit : mask, 0n);
+  let current = 0n;
+  /** @type {Choice | undefined} */
+  let next;
+  // Only the first affordable state for each limit can win. Scanning in
+  // descending score order visits these states in strictly decreasing cost.
+  let cheapestHigher = Infinity;
+  for (let score = best.length - 1; score >= 0; score--) {
+    const candidate = best[score];
+    if (!candidate || candidate.cost >= cheapestHigher) continue;
+    cheapestHigher = candidate.cost;
+    const cost = required + candidate.cost;
+    if (cost > MAX_BYTES) continue;
+    const mask = pins | candidate.mask;
+    if (mask & target.bit) next = {cost:Math.max(cost,limit),mask};
+    if (cost <= limit) {
+      current = mask;
+      break;
+    }
+  }
+  /** @param {bigint} mask */
+  const ids = mask => items.filter(b => mask & b.bit).map(b => b.id);
+  /** @param {bigint} mask */
+  const delta = mask => ({
+    added:ids(mask & ~current),
+    removed:ids(current & ~mask),
+  });
+  const pinned = choices(items.map(b => b === target ? {...b,mode:'pin'} : b),limit);
+  return {
+    id, mode:target.mode, size:target.size, limit, included:Boolean(current & target.bit),
+    next:next ? {limit:next.cost, extra:next.cost-limit, ...delta(next.mask)} : null,
+    pin:{required:pinned.required,shortfall:pinned.shortfall,
+      changes:pinned.shortfall ? null : delta(pins | target.bit | (pinned.best.at(-1)?.mask ?? 0n))},
+  };
 }

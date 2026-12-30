@@ -31,6 +31,19 @@ test('a byte override narrows output and the report contains no section content'
   assert.doesNotMatch(result.stdout,/Review request|Check the proposed|output/);
 });
 
+test('fit reports two possible trade-offs by ID without exposing section text', () => {
+  const result = run(example,'--limit','350','--fit','rule');
+  assert.equal(result.status,0);
+  assert.equal(result.stderr,'');
+  assert.doesNotMatch(result.stdout,/Hold policy|Review request|reserved|Existing test|function canCollect/);
+  const {next,pin} = JSON.parse(result.stdout);
+  assert.deepEqual(next,{limit:361,extra:11,added:['rule'],removed:['test']});
+  assert.deepEqual(pin,{required:249,shortfall:0,changes:{added:['rule'],removed:['code']}});
+  const blocked = run(example,'--limit','0','--fit','task');
+  assert.equal(blocked.status,0);
+  assert.equal(JSON.parse(blocked.stdout).next.limit,108);
+});
+
 test('blocked runs return code 1 without leaking partial Markdown', () => {
   const base = run(example,'--limit','0');
   assert.equal(base.status,1);
@@ -43,6 +56,7 @@ test('blocked runs return code 1 without leaking partial Markdown', () => {
 
 test('invalid syntax, paths, ranges and malformed files return code 2', () => {
   for (const args of [[],['missing.json'],['docs'],[example,example],[example,'--limit','0.5'],
+    [example,'--fit','nomatch'],[example,'--fit','rule','--report'],[example,'--fit','rule','--fit','rule'],
     [example,'--report','--report'],[example,'--unknown'],[example,'--limit','1048577'],['package.json']]) {
     const result = run(...args);
     assert.equal(result.status,2);
@@ -68,7 +82,7 @@ test('invalid UTF-8, oversized input and syntax errors have safe diagnostics', t
 test('an unwritable stdout returns a concise error for either format', t => {
   const descriptor = openSync(devNull,'r');
   t.after(()=>closeSync(descriptor));
-  for (const flags of [[],['--report']]) {
+  for (const flags of [[],['--report'],['--fit','rule']]) {
     const result = spawnSync(process.execPath,['cli.mjs',example,...flags],{
       cwd:new URL('../',import.meta.url), encoding:'utf8', timeout:5000,
       stdio:['ignore',descriptor,'pipe']

@@ -1,4 +1,4 @@
-import {MAX_BLOCKS, MAX_BYTES, MAX_INPUT, InputError, validate, decodeProject, pack} from './pack.mjs';
+import {MAX_BLOCKS, MAX_BYTES, MAX_INPUT, InputError, validate, decodeProject, pack, fit} from './pack.mjs';
 
 /** @typedef {import('./pack.mjs').Project} Project */
 /** @typedef {import('./pack.mjs').Block} Block */
@@ -24,6 +24,9 @@ const priority = /** @type {HTMLSelectElement} */ (get('priority'));
 const mode = /** @type {HTMLSelectElement} */ (get('mode'));
 const feedback = get('feedback');
 const output = get('output');
+const panel = /** @type {HTMLDetailsElement} */ (get('fit'));
+const target = /** @type {HTMLSelectElement} */ (get('target'));
+const applyLimit = button('use-limit');
 const hint = feedback.textContent;
 const labels = {pinned:'Pinned',selected:'Selected',omitted:'Didn’t fit',skipped:'Skipped',blocked:'Blocked'};
 /** @type {Snapshot} */
@@ -124,6 +127,9 @@ function refresh() {
   get('total').textContent = String(blocks.length);
   limit.value = String(value);
   get('entries').replaceChildren(...blocks.map(row));
+  const previous = target.value;
+  target.replaceChildren(...blocks.map((b,i)=>new Option((i+1)+' · '+b.title,b.id)));
+  target.value = previous;
   if (!blocks.length) {
     const empty = document.createElement('p');
     empty.className = 'empty';
@@ -189,7 +195,48 @@ function update(adjustScale) {
     /** @type {HTMLButtonElement|HTMLSelectElement} */ (control).disabled = !valid;
   }
   feedback.textContent = hint;
+  panel.hidden = !valid || result.sections.length === 0;
+  if (!panel.open || !target.value) {
+    const omitted = result.sections.find(s => s.reason === 'omitted' || s.reason === 'blocked');
+    target.value = omitted?.id ?? result.sections[0]?.id ?? '';
+  }
+  renderFit();
 }
+
+function renderFit() {
+  if (!panel.open || panel.hidden || !target.value) return;
+  const {next,pin,included,mode} = fit(state.project,target.value);
+  const titles = new Map(state.project.blocks.map((b,i)=>[b.id,(i+1)+' · '+b.title]));
+  /** @param {{added:string[],removed:string[]}} change */
+  function changes(change) {
+    const also = change.added.filter(id=>id!==target.value);
+    const removed = change.removed.map(id=>titles.get(id));
+    return (also.length ? ' Also adds '+also.map(id=>titles.get(id)).join(', ')+'.' : '')
+      + (removed.length ? ' Drops '+removed.join(', ')+'.' : ' Keeps all current sections.');
+  }
+  let message = included ? 'Already included at '+number(state.project.limit)+' B.'
+    : mode === 'skip' ? 'Skipped. Raising the limit alone cannot include this section.'
+    : next ? 'First fits at '+number(next.limit)+' B (+'+number(next.extra)+' B).'+changes(next)
+    : 'No selection up to '+number(MAX_BYTES)+' B includes this section.';
+  if (!included && mode !== 'pin') {
+    message += '\n'+(pin.changes ? 'Pin at '+number(state.project.limit)+' B.'+changes(pin.changes)
+      : pin.required > MAX_BYTES ? 'Pinning would exceed the maximum limit.'
+      : 'Pinning needs '+number(pin.shortfall)+' B more.');
+  }
+  get('scenario').textContent = message;
+  applyLimit.hidden = !next?.extra;
+  if (next?.extra) applyLimit.textContent = 'Use '+number(next.limit)+' B';
+}
+panel.addEventListener('toggle',renderFit);
+target.addEventListener('change',renderFit);
+applyLimit.addEventListener('click',()=>{
+  if (panel.hidden || !target.value) return;
+  const {next} = fit(state.project,target.value);
+  if (next?.extra) {
+    commit({...state.project,limit:next.limit});
+    target.focus();
+  }
+});
 
 function onLimit() {
   if (limit.validity.valid && Number.isInteger(limit.valueAsNumber) && state.project.limit!==limit.valueAsNumber) {

@@ -74,6 +74,13 @@
         <div class="paper-bottom"><span id="score"></span><span id="format">UTF-8 · Markdown</span></div>
       </div>
       <p class="hint" id="feedback" role="status">The limit counts bytes, including headings and blank lines.</p>
+      <details id="fit" hidden>
+        <summary>What would make a section fit?</summary>
+        <label for="target">Section to check</label>
+        <select id="target"></select>
+        <p id="scenario" role="status" aria-atomic="true"></p>
+        <button type="button" id="use-limit" hidden>Apply limit</button>
+      </details>
       <a class="jump" href="#selection">Back to sections ↑</a>
     </section>
   </div>
@@ -115,7 +122,7 @@
     <li><b>Auto</b> chooses the combination with the highest total priority, then fewer bytes, then earlier sections. <b>Skip</b> leaves a section out.</li>
     <li>Edit a section to change its priority from 1 to 5. Section order is preserved. Headings and final blank lines count.</li>
   </ol>
-  <p>Try 350 B on the sample. The hold policy disappears. Pin it and check which other details fit.</p>
+  <p>Try 350 B on the sample. The hold policy disappears. Open <b>What would make a section fit?</b> below the Markdown. Compare raising the limit with pinning the policy. A larger limit can change the entire selection.</p>
   <p><b>Save project</b> keeps every section as JSON. <b>Save .md</b> keeps only the selection. Nothing is uploaded or stored after you close the tab.</p>
   <div class="controls"><button class="primary" id="close-guide">Got it</button></div>
 </dialog>

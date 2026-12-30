@@ -8,7 +8,12 @@ Choose whole Markdown sections for a request with a hard UTF-8 byte limit. Pin t
 
 ## Try it in your browser
 
-Open the [workbench](https://gjmhandsome.github.io/context-budget/), change the byte limit to **350** and switch **Hold policy** to **Pin**. The request, policy and existing test now take **349 B**. The proposed code has been left out. Raise the limit to **361** to fit the request, policy and code together.
+Open the [workbench](https://gjmhandsome.github.io/context-budget/), change the byte limit to **350** and open **What would make a section fit?** under the Markdown preview. **Hold policy** is missing. Compare two ways to get it back.
+
+| Choice | What fits | What drops out |
+| --- | --- | --- |
+| Select **Use 361 B** | Request, policy and proposed code, 361 B | Existing test |
+| Choose **Undo**, then pin **Hold policy** at 350 B | Request, policy and existing test, 349 B | Proposed code |
 
 Open any title to edit a section. **Save project** downloads the entire project as JSON, including skipped sections. **Save .md** downloads the selected Markdown. The workbench keeps ten changes for Undo in the current tab. Save a JSON file before you leave. No project contents are sent to a server or written to browser storage.
 
@@ -23,6 +28,7 @@ git clone https://github.com/gjmhandsome/context-budget.git
 cd context-budget
 node cli.mjs docs/example.json
 node cli.mjs docs/example.json --report
+node cli.mjs docs/example.json --limit 350 --fit rule
 node cli.mjs docs/example.json --limit 350 > review.md
 ```
 
@@ -55,11 +61,12 @@ Save a UTF-8 JSON file like this one.
 - Use `pin` for required content, `skip` to exclude a section, or `auto` (default) to let the optimizer decide. Unknown fields and invalid Unicode are rejected.
 - Every included section contributes exactly `## title\ntext\n\n`, including the last blank line. The CLI preserves line endings in the JSON strings. There is no extra line added on stdout.
 - `--report` prints a JSON summary with IDs, sizes, reasons, the total score, bytes required for pins and any shortfall. It omits titles and bodies. IDs may still identify sensitive material.
+- `--fit ID` prints a separate JSON analysis. `next` gives the first limit at or above the current one that selects the section, plus the added and removed IDs. It is null for a skipped section or if no allowed limit works. `pin` shows the required bytes, shortfall and changes if you force the section in at the current limit. Both simulations leave the project untouched. Use `--fit=-id` for an ID starting with a dash.
 
 | Exit | Meaning |
 | ---: | --- |
-| 0 | Valid selection. An empty selection is possible. |
-| 1 | Pinned sections alone exceed the limit. No Markdown is emitted. |
+| 0 | Valid selection or a completed fit analysis. A fit analysis can explain a blocked selection. |
+| 1 | Markdown or report mode with pins exceeding the limit. No Markdown is emitted. |
 | 2 | Bad arguments, unreadable or invalid input, or an output error. Check stderr. |
 
 ## How selection works
@@ -75,6 +82,8 @@ flowchart LR
 ```
 
 After reserving the pins and removing skipped sections, a 0/1 knapsack solver keeps the cheapest combination for each reachable priority total. Equal scores prefer fewer bytes. Exact ties prefer the earlier section at the first differing position. Searching by score bounds the table at 601 entries even for a 1 MiB budget.
+
+**Why not binary search for the first fit?** Suppose an 8 B section has priority 1 and a 9 B section has priority 5. At 8 B the smaller section wins. At 9 B it disappears. At 17 B both fit. To find the earliest possible inclusion, `fit` scans the score table from highest to lowest. It discards any choice that costs as much as a higher score or more. The remaining choices win at successively smaller limits, so the last qualifying choice gives the first fit. A second solve checks the pin alternative.
 
 This measures the UTF-8 bytes of the **Markdown payload**. Model token counts, HTTP envelope size, JSON escaping and downstream newline conversions have separate costs. Content is reproduced as supplied. Review any untrusted Markdown before sending it to a renderer or an AI system.
 
@@ -97,4 +106,4 @@ The [browser suite](qa/browser.mjs) checks seven viewport widths, keyboard editi
 
 The verification suite includes strict TypeScript checks on the JavaScript sources, CLI error tests and a seeded comparison with exhaustive enumeration across 300 small projects. See the [test oracle](tests/pack.test.mjs).
 
-Future work includes reporting how much extra space a particular omitted section needs and supporting explicit dependencies between sections. Both would change how to explain a selection, so each needs a documented example and a regression test.
+The [fit tests](tests/fit.test.mjs) compare the prediction with a fresh selection at every byte limit on 120 seeded projects. They cover ties, skipped sections, blocked pins, Unicode and the hard upper bound.
