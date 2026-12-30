@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bytes, markdown, validate, pack, readProject, InputError, MAX_BYTES, MAX_INPUT} from '../docs/pack.mjs';
+import {bytes, markdown, validate, pack, readProject, decodeProject, InputError, MAX_BYTES, MAX_INPUT} from '../docs/pack.mjs';
 
 const section = (id, text = 'x', priority = 1, mode = 'auto') =>
   ({id, title:'T', text, priority, mode});
@@ -75,6 +75,16 @@ test('mode defaults to auto and validation does not mutate its input', () => {
   assert.equal(item.mode,undefined);
 });
 
+test('every file reader accepts just one initial UTF-8 BOM and rejects C1 controls in titles', () => {
+  const json = JSON.stringify(sample);
+  for (const prefix of ['', '\ufeff']) assert.deepEqual(decodeProject(Buffer.from(prefix+json)),sample);
+  assert.throws(()=>decodeProject(Buffer.from('\ufeff\ufeff'+json)),InputError);
+  for (const title of ['X\u0085Y','X\u009bY']) {
+    const blocks = [{...section('x'),title}];
+    assert.throws(()=>validate({blocks,limit:20}),/single-line/);
+  }
+});
+
 test('input errors do not leak content or accept malformed sections', () => {
   for (const value of [null,{},[],false,{...sample, other:1},
     ...[-1,1.1,NaN,'1',Infinity,MAX_BYTES+1].map(limit=>({limit,blocks:[]})),
@@ -94,6 +104,19 @@ test('both raw input and the normalized export fit the JSON size limit', () => {
   assert.throws(()=>readProject('茶'.repeat(700000)), /2 MiB/);
   assert.throws(()=>validate({limit:0,blocks:[section('x','x'.repeat(MAX_INPUT))]}), /2 MiB/);
   assert.throws(()=>validate({limit:0,blocks:[section('x','x'+'\n'.repeat(MAX_INPUT/2))]}), /2 MiB/);
+});
+
+test('the largest editable project survives mode and limit changes', () => {
+  const block = section('a','X',1,'auto');
+  const wide = {limit:MAX_BYTES,blocks:[block]};
+  const space = MAX_INPUT - Buffer.byteLength(JSON.stringify(wide));
+  block.text += 'x'.repeat(space);
+  assert.equal(Buffer.byteLength(JSON.stringify(wide)),MAX_INPUT);
+  const narrow = {limit:0,blocks:[{...block,mode:'pin'}]};
+  assert.equal(pack(readProject(JSON.stringify(narrow))).shortfall,space+8);
+  assert.deepEqual(validate(wide),wide);
+  narrow.blocks[0].text += 'x';
+  assert.throws(()=>validate(narrow),/2 MiB/);
 });
 
 // Independent small-instance oracle. Compare all subsets, including impossible ones.

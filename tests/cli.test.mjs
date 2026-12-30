@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
+import {mkdtempSync,writeFileSync,rmSync,openSync,closeSync} from 'node:fs';
+import {tmpdir,devNull} from 'node:os';
 import {join} from 'node:path';
 import {MAX_INPUT} from '../docs/pack.mjs';
 
@@ -62,5 +62,18 @@ test('invalid UTF-8, oversized input and syntax errors have safe diagnostics', t
     assert.match(result.stderr,pattern);
     assert.doesNotMatch(result.stderr,/secret/);
     assert.equal(result.stdout,'');
+  }
+});
+
+test('an unwritable stdout returns a concise error for either format', t => {
+  const descriptor = openSync(devNull,'r');
+  t.after(()=>closeSync(descriptor));
+  for (const flags of [[],['--report']]) {
+    const result = spawnSync(process.execPath,['cli.mjs',example,...flags],{
+      cwd:new URL('../',import.meta.url), encoding:'utf8', timeout:5000,
+      stdio:['ignore',descriptor,'pipe']
+    });
+    assert.equal(result.status,2);
+    assert.equal(result.stderr.trim(),'Cannot write the output.');
   }
 });
