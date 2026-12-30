@@ -17,6 +17,7 @@ const button = id => /** @type {HTMLButtonElement} */ (get(id));
 const number = n => n.toLocaleString('en-US');
 const limit = input('limit'), range = input('range'), file = input('file');
 const editor = /** @type {HTMLDialogElement} */ (get('edit'));
+const confirmation = /** @type {HTMLDialogElement} */ (get('confirm'));
 const guide = /** @type {HTMLDialogElement} */ (get('guide'));
 const body = /** @type {HTMLTextAreaElement} */ (get('body'));
 const priority = /** @type {HTMLSelectElement} */ (get('priority'));
@@ -34,6 +35,18 @@ let sample;
 let editing = -1;
 let changingLimit = false;
 let dirty = false;
+let initialDraft = '';
+
+function draft() {
+  return JSON.stringify([input('title').value,body.value,mode.value,priority.value]);
+}
+
+function scrollHint() {
+  const more = output.scrollHeight - output.clientHeight - output.scrollTop > 2;
+  get('format').textContent = more ? 'UTF-8 · Scroll for more ↓' : 'UTF-8 · Markdown';
+}
+output.addEventListener('scroll',scrollHint);
+new ResizeObserver(scrollHint).observe(output);
 
 /** @param {string} id @param {string} text */
 function notice(id,text) {
@@ -78,8 +91,10 @@ function row(block,index) {
   edit.title = 'Edit '+block.title;
   const reason = document.createElement('span');
   reason.className = 'reason';
+  reason.id = 'reason-'+index;
   const select = document.createElement('select');
   select.setAttribute('aria-label','Selection for '+block.title);
+  select.setAttribute('aria-describedby',reason.id);
   for (const key of ['auto','pin','skip']) {
     select.add(new Option(key.slice(0,1).toUpperCase()+key.slice(1),key));
   }
@@ -133,7 +148,10 @@ function update(adjustScale) {
   get('used').parentElement?.classList.toggle('dense',result.limit>=10000);
   get('of').textContent = valid ? '/ '+number(result.limit)+' B' : '';
   get('count').textContent = valid ? included.length+' of '+result.sections.length+' included' : 'Check the limit';
+  get('count').setAttribute('href', valid ? '#preview' : '#limit');
   get('left').textContent = !valid ? '' : result.shortfall ? number(result.shortfall)+' B over' : number(result.limit-result.used)+' B free';
+  const status = [get('count').textContent,get('left').textContent].join(', ');
+  if (get('result-status').textContent!==status) get('result-status').textContent = status;
   document.querySelector('.summary')?.classList.toggle('blocked',blocked);
   limit.setAttribute('aria-invalid',String(!valid));
   notice('problem',!valid ? 'Enter a whole byte limit from 0 to 1,048,576.' :
@@ -158,8 +176,12 @@ function update(adjustScale) {
     get('meter').append(segment);
   });
   const payload = blocked ? '' : result.output;
-  if (output.textContent!==payload) output.textContent = payload;
+  if (output.textContent!==payload) {
+    output.textContent = payload;
+    output.scrollTop = 0;
+  }
   output.dataset.empty = blocked ? 'Resolve the budget before exporting.' : 'No sections selected.';
+  requestAnimationFrame(scrollHint);
   get('score').textContent = 'Priority sum '+(blocked ? '—' : result.score);
   button('copy').disabled = button('download').disabled = !payload;
   for (const control of ['add','save']) button(control).disabled = !valid || (control==='add' && state.project.blocks.length>=MAX_BLOCKS);
@@ -211,17 +233,26 @@ function showEditor(index) {
   body.value = block?.text ?? '';
   priority.value = String(block?.priority ?? 3);
   mode.value = block?.mode ?? 'auto';
+  initialDraft = draft();
   notice('edit-error','');
   editor.showModal();
 }
 
 button('add').addEventListener('click',()=>showEditor(-1));
-button('cancel').addEventListener('click',()=>editor.close());
+function dismissEditor() {
+  if (draft()===initialDraft) editor.close();
+  else confirmation.showModal();
+}
+editor.addEventListener('cancel',event=>{event.preventDefault();dismissEditor();});
+button('cancel').addEventListener('click',dismissEditor);
+button('keep').addEventListener('click',()=>confirmation.close());
+button('discard').addEventListener('click',()=>{confirmation.close();editor.close();});
 button('remove').addEventListener('click',()=>{
   const blocks = state.project.blocks.filter((_,i)=>i!==editing);
   editor.close();
   commit({...state.project,blocks});
-  button('undo').focus({preventScroll:true});
+  const neighbor = get('entries').querySelectorAll('button')[Math.min(editing,blocks.length-1)];
+  (neighbor ?? button('add')).focus();
 });
 get('editor').addEventListener('submit',event=>{
   event.preventDefault();
@@ -283,7 +314,7 @@ button('copy').addEventListener('click',async()=>{
   }
 });
 window.addEventListener('beforeunload',event=>{
-  if (dirty) {event.preventDefault();event.returnValue=true;}
+  if (dirty || (editor.open && draft()!==initialDraft)) {event.preventDefault();event.returnValue=true;}
 });
 
 button('sample').disabled = true;

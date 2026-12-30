@@ -8,6 +8,7 @@
 }
 * {box-sizing:border-box}
 [hidden] {display:none!important}
+.sr-only {position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
 body,h1,h2,p,pre {margin:0}
 .frame {width:min(1200px, 91%); margin-inline:auto}
 header {background:var(--paper); border-bottom:1px solid var(--stroke)}
@@ -95,7 +96,7 @@ dialog input,textarea, dialog select {font-size:16px; display:block; width:100%;
 .properties div {flex:1}
 .controls {margin-top:22px; justify-content:flex-end}
 #remove {margin-right:auto}
-#guide p, #guide li {margin-top:12px; font-size:15px}
+#guide p, #guide li, #confirm p {margin-top:12px; font-size:15px}
 #guide ol {padding-left:20px}
 @media(max-width:1050px) {
   .frame {width:94%}
@@ -114,6 +115,7 @@ dialog input,textarea, dialog select {font-size:16px; display:block; width:100%;
   .summary {grid-template-columns:1fr 160px; gap:17px}
   .level {grid-column:1/-1; grid-row:2; gap:10px}
   #count:after {content:" ↓"}
+  #count[href="#limit"]:after {content:" ↑"}
   .intro {min-height:64px}
   .entry {padding:9px 12px; gap:12px}
   .edit-trigger {gap:13px}

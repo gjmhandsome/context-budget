@@ -46,11 +46,12 @@
     </div>
     <div class="limit">
       <label for="limit">Byte limit</label>
-      <div class="field"><input inputmode="numeric" type="number" id="limit" min="0" max="1048576" required value="520" aria-describedby="units"><span id="units">B</span></div>
+      <div class="field"><input inputmode="numeric" type="number" id="limit" min="0" max="1048576" required value="520" aria-describedby="units problem"><span id="units">B</span></div>
       <input type="range" id="range" min="0" max="1024" value="520" aria-label="Adjust byte limit">
     </div>
   </section>
   <div id="problem" role="alert" hidden></div>
+  <div id="result-status" class="sr-only" role="status" aria-atomic="true"></div>
   <div class="workspace">
     <section aria-labelledby="sections-title" id="selection">
       <div class="section-head">
@@ -70,7 +71,7 @@
       </div>
       <div class="paper">
         <pre tabindex="0" role="group" id="output" aria-label="Markdown output"></pre>
-        <div class="paper-bottom"><span id="score"></span><span>UTF-8 · Markdown</span></div>
+        <div class="paper-bottom"><span id="score"></span><span id="format">UTF-8 · Markdown</span></div>
       </div>
       <p class="hint" id="feedback" role="status">The limit counts bytes, including headings and blank lines.</p>
       <a class="jump" href="#selection">Back to sections ↑</a>
@@ -97,6 +98,14 @@
     <p id="edit-error" role="alert" hidden></p>
     <div class="controls"><button type="button" class="danger" id="remove">Remove</button><button type="button" id="cancel">Cancel</button><button class="primary" type="submit">Apply</button></div>
   </form>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Discard your edits?</h2>
+  <p>Your changes to this section have not been applied.</p>
+  <div class="controls">
+    <button id="keep" class="primary" autofocus>Keep editing</button>
+    <button id="discard" class="danger">Discard edits</button>
+  </div>
 </dialog>
 <dialog id="guide" aria-labelledby="guide-title">
   <h2 id="guide-title">How it works</h2>

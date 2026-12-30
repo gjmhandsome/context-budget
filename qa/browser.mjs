@@ -112,9 +112,11 @@ async function exercise(page, width) {
 
   await set('350');
   assert.equal(await text('#used'),'320');
+  assert.match(await text('#result-status'),/3 of 6 included, 30 B free/);
   assert.doesNotMatch(await text('#output'), /## Hold policy/);
   const policy = page.getByRole('combobox',{name:'Selection for Hold policy'});
   await policy.selectOption('pin');
+  assert.equal(await text('#'+await policy.getAttribute('aria-describedby')),'Pinned');
   assert(await policy.evaluate(el=>el===document.activeElement));
   assert.equal(await text('#used'),'349');
   assert.match(await text('#output'), /## Hold policy/);
@@ -132,6 +134,8 @@ async function exercise(page, width) {
   await set('1048577');
   assert(await get('#save').isDisabled());
   assert.equal(await text('#output'),'');
+  await get('#count').click();
+  assert(await get('#limit').evaluate(el=>el===document.activeElement));
   await set('0');
   assert.match(await text('#problem'),/108 B/);
   await get('#range').focus();
@@ -148,6 +152,17 @@ async function exercise(page, width) {
   await get('#add').click();
   assert(await get('#title').evaluate(el=>el===document.activeElement));
   if (audit) await scan(page,'editor '+width);
+  await get('#body').fill('A draft to keep.');
+  await page.keyboard.press('Escape');
+  assert(await get('#confirm').isVisible());
+  if (audit) await scan(page,'discard '+width);
+  await get('#keep').click();
+  assert.equal(await get('#body').inputValue(),'A draft to keep.');
+  await get('#cancel').click();
+  await get('#discard').click();
+  assert(await get('#edit').isHidden());
+  await get('#add').click();
+  assert.equal(await get('#body').inputValue(),'');
   await get('#title').fill(' ');
   await get('#body').fill('notes');
   await get('#editor button[type=submit]').click();
@@ -165,6 +180,7 @@ async function exercise(page, width) {
   await get('.edit-trigger').click();
   await get('#remove').click();
   assert.equal(await get('.entry').count(),0);
+  assert(await get('#add').evaluate(el=>el===document.activeElement));
   await get('#undo').click();
   assert.equal(await get('.entry').count(),1);
 
