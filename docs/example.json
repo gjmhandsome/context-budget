@@ -1,0 +1,42 @@
+{
+  "limit": 520,
+  "blocks": [
+    {
+      "id": "task",
+      "title": "Review request",
+      "text": "Check the proposed library hold policy. Describe the boundary case and suggest one test.",
+      "priority": 5,
+      "mode": "pin"
+    },
+    {
+      "id": "rule",
+      "title": "Hold policy",
+      "text": "An item is reserved for 48 hours after it becomes available. After expiry, the next reader on the waiting list can claim it.",
+      "priority": 5
+    },
+    {
+      "id": "code",
+      "title": "Proposed check",
+      "text": "function canCollect(now, availableAt) {\n  return now - availableAt <= 48 * 60 * 60 * 1000;\n}",
+      "priority": 5
+    },
+    {
+      "id": "test",
+      "title": "Existing test",
+      "text": "A reader arrives 47 hours and 59 minutes after notification. Collection succeeds.",
+      "priority": 3
+    },
+    {
+      "id": "copy",
+      "title": "Notification text",
+      "text": "Your book is ready. Please pick it up within 48 hours. / 请在 48 小时内取书。",
+      "priority": 2
+    },
+    {
+      "id": "archive",
+      "title": "Earlier proposal",
+      "text": "An earlier draft counted business days. That rule was removed to avoid ambiguity about weekends and branch holidays.",
+      "priority": 1
+    }
+  ]
+}
