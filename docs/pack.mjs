@@ -61,7 +61,9 @@ export function validate(value) {
     result.push(block);
   }
   const project = { limit, blocks:result };
-  if (bytes(JSON.stringify(project)) > MAX_INPUT) throw new InputError('Keep project JSON under 2 MiB, including mode fields.');
+  // Leave room for an editor to raise the limit and for a pin to change back to auto.
+  const overhead = String(MAX_BYTES).length - String(limit).length + result.filter(b=>b.mode==='pin').length;
+  if (bytes(JSON.stringify(project)) + overhead > MAX_INPUT) throw new InputError('Keep project JSON under 2 MiB, including mode fields.');
   return project;
 }
 

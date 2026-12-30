@@ -96,6 +96,19 @@ test('both raw input and the normalized export fit the JSON size limit', () => {
   assert.throws(()=>validate({limit:0,blocks:[section('x','x'+'\n'.repeat(MAX_INPUT/2))]}), /2 MiB/);
 });
 
+test('the largest editable project survives mode and limit changes', () => {
+  const block = section('a','X',1,'auto');
+  const wide = {limit:MAX_BYTES,blocks:[block]};
+  const space = MAX_INPUT - Buffer.byteLength(JSON.stringify(wide));
+  block.text += 'x'.repeat(space);
+  assert.equal(Buffer.byteLength(JSON.stringify(wide)),MAX_INPUT);
+  const narrow = {limit:0,blocks:[{...block,mode:'pin'}]};
+  assert.equal(pack(readProject(JSON.stringify(narrow))).shortfall,space+8);
+  assert.deepEqual(validate(wide),wide);
+  narrow.blocks[0].text += 'x';
+  assert.throws(()=>validate(narrow),/2 MiB/);
+});
+
 // Independent small-instance oracle. Compare all subsets, including impossible ones.
 function enumerate({blocks,limit}) {
   let best;
