@@ -60,7 +60,7 @@ Save a UTF-8 JSON file like this one.
 | ---: | --- |
 | 0 | Valid selection. An empty selection is possible. |
 | 1 | Pinned sections alone exceed the limit. No Markdown is emitted. |
-| 2 | Bad arguments or unreadable or invalid input. Check stderr. |
+| 2 | Bad arguments, unreadable or invalid input, or an output error. Check stderr. |
 
 ## How selection works
 

@@ -1,9 +1,15 @@
 #!/usr/bin/env node
 import {open, stat} from 'node:fs/promises';
 import {parseArgs} from 'node:util';
-import {InputError, MAX_INPUT, readProject, pack} from './docs/pack.mjs';
+import {InputError, MAX_INPUT, decodeProject, pack} from './docs/pack.mjs';
 
 const usage = 'Usage: node cli.mjs <project.json> [--limit BYTES] [--report]';
+
+process.stderr.on('error',()=>{ process.exitCode = 2; });
+process.stdout.on('error',()=>{
+  process.exitCode = 2;
+  process.stderr.write('Cannot write the output.\n');
+});
 
 function options() {
   try {
@@ -37,12 +43,7 @@ async function load(file) {
       if (!bytesRead) break;
       length += bytesRead;
     }
-    if (length > MAX_INPUT) throw new InputError('Choose a JSON file up to 2 MiB.');
-    try {
-      return new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,length));
-    } catch {
-      throw new InputError('Use UTF-8 encoded JSON.');
-    }
+    return decodeProject(buffer.subarray(0,length));
   } finally {
     await handle.close();
   }
@@ -50,9 +51,9 @@ async function load(file) {
 
 try {
   const {file,limit,report} = options();
-  const project = readProject(await load(file));
+  const project = await load(file);
   const {output,...summary} = pack({...project, limit:limit ?? project.limit});
-  if (report) console.log(JSON.stringify(summary,null,2));
+  if (report) process.stdout.write(JSON.stringify(summary,null,2)+'\n');
   else if (summary.shortfall) console.error('Pinned sections exceed the limit by '+summary.shortfall+' bytes.');
   else process.stdout.write(output);
   if (summary.shortfall) process.exitCode = 1;

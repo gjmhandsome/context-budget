@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bytes, markdown, validate, pack, readProject, InputError, MAX_BYTES, MAX_INPUT} from '../docs/pack.mjs';
+import {bytes, markdown, validate, pack, readProject, decodeProject, InputError, MAX_BYTES, MAX_INPUT} from '../docs/pack.mjs';
 
 const section = (id, text = 'x', priority = 1, mode = 'auto') =>
   ({id, title:'T', text, priority, mode});
@@ -73,6 +73,16 @@ test('mode defaults to auto and validation does not mutate its input', () => {
   assert.equal(readProject('\ufeff'+JSON.stringify(project)).blocks[0].mode,'auto');
   assert.equal(pack(project).output,'## A\nnever trim me  \n\n');
   assert.equal(item.mode,undefined);
+});
+
+test('every file reader accepts just one initial UTF-8 BOM and rejects C1 controls in titles', () => {
+  const json = JSON.stringify(sample);
+  for (const prefix of ['', '\ufeff']) assert.deepEqual(decodeProject(Buffer.from(prefix+json)),sample);
+  assert.throws(()=>decodeProject(Buffer.from('\ufeff\ufeff'+json)),InputError);
+  for (const title of ['X\u0085Y','X\u009bY']) {
+    const blocks = [{...section('x'),title}];
+    assert.throws(()=>validate({blocks,limit:20}),/single-line/);
+  }
 });
 
 test('input errors do not leak content or accept malformed sections', () => {

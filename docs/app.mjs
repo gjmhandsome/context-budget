@@ -1,4 +1,4 @@
-import {MAX_BLOCKS, MAX_BYTES, MAX_INPUT, InputError, validate, readProject, pack} from './pack.mjs';
+import {MAX_BLOCKS, MAX_BYTES, MAX_INPUT, InputError, validate, decodeProject, pack} from './pack.mjs';
 
 /** @typedef {import('./pack.mjs').Project} Project */
 /** @typedef {import('./pack.mjs').Block} Block */
@@ -248,8 +248,7 @@ file.addEventListener('change',async()=>{
   file.value = '';
   try {
     if (selected.size > MAX_INPUT) throw new InputError('Choose a JSON file up to 2 MiB.');
-    const data = new TextDecoder('utf-8',{fatal:true}).decode(await selected.arrayBuffer());
-    commit(readProject(data),selected.name);
+    commit(decodeProject(await selected.arrayBuffer()),selected.name);
   } catch (error) {notice('error',explain(error));}
 });
 
@@ -292,7 +291,7 @@ refresh();
 try {
   const response = await fetch('example.json');
   if (!response.ok) throw new Error();
-  sample = readProject(await response.text());
+  sample = decodeProject(await response.arrayBuffer());
   button('sample').disabled = false;
   if (!dirty && !history.length && !editor.open) {
     state = {project:sample,source:'Sample · Library hold policy'};

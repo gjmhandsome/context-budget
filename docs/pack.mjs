@@ -30,7 +30,7 @@ function readBlock(value, index) {
   const where = 'Section ' + (index + 1);
   const {id, title, text, priority, mode = 'auto'} = fields(value, ['id','title','text','priority','mode'], where);
   if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,48}$/.test(id)) throw new InputError(where + ' needs a short ID using letters, numbers, dashes or underscores.');
-  if (typeof title !== 'string' || !title.trim() || title.length > 120 || /[\x00-\x1f\x7f\u2028\u2029]/.test(title)) {
+  if (typeof title !== 'string' || !title.trim() || title.length > 120 || /[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(title)) {
     throw new InputError(where + ' needs a single-line title of at most 120 characters.');
   }
   if (typeof text !== 'string' || !text.trim()) throw new InputError(where + ' needs some text.');
@@ -74,6 +74,16 @@ export function readProject(source) {
   try { parsed = JSON.parse(source.replace(/^\uFEFF/,'')); }
   catch { throw new InputError('Open a valid project JSON file.'); }
   return validate(parsed);
+}
+
+/** Decode once and leave the optional leading BOM for readProject.
+ * @param {Uint8Array<ArrayBuffer> | ArrayBuffer} data */
+export function decodeProject(data) {
+  if (data.byteLength > MAX_INPUT) throw new InputError('Choose a JSON file up to 2 MiB.');
+  let source;
+  try { source = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data); }
+  catch { throw new InputError('Use UTF-8 encoded JSON.'); }
+  return readProject(source);
 }
 
 /**
