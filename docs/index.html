@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'none'">
+<title>Context Budget · Markdown section planner</title>
+<meta name="description" content="Fit whole Markdown sections into a UTF-8 byte budget. Pin essential context, tune priorities and export locally in your browser.">
+<meta name="theme-color" content="#f7f7f1">
+<meta property="og:title" content="Context Budget">
+<meta property="og:description" content="Choose whole Markdown sections that fit your byte limit.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://gjmhandsome.github.io/context-budget/">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header>
+  <div class="frame top">
+    <h1><img src="mark.svg" width="36" height="36" alt="">Context Budget</h1>
+    <nav aria-label="Project">
+      <button type="button" class="plain" id="help">How it works</button>
+      <button type="button" id="open"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V4h5l2 2h7v3M3 16l2-7h13l-2 7Z"/></svg>Open JSON</button>
+      <button type="button" id="save"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 12v4h14v-4"/></svg>Save project</button>
+      <input type="file" id="file" accept=".json,application/json" aria-label="Open project JSON file" hidden>
+    </nav>
+  </div>
+</header>
+<main class="frame">
+  <noscript>Enable JavaScript to choose sections in this tab, or use the Node.js CLI.</noscript>
+  <div id="error" role="alert" hidden></div>
+  <div class="intro">
+    <p id="source">Loading sample…</p>
+    <div class="actions"><button id="undo" disabled>Undo</button><button id="sample">Load sample</button><button id="new">Start empty</button></div>
+  </div>
+  <section class="summary" aria-label="Budget">
+    <div class="usage">
+      <h2>Markdown size</h2>
+      <div class="amount"><strong id="used">0</strong> <span id="of"></span></div>
+    </div>
+    <div class="level">
+      <div class="numbers"><a href="#preview" id="count"></a><strong id="left"></strong></div>
+      <div class="track" aria-hidden="true" id="meter"></div>
+      <div class="legend"><span>Pinned</span><span>Selected</span><span>Free</span></div>
+    </div>
+    <div class="limit">
+      <label for="limit">Byte limit</label>
+      <div class="field"><input inputmode="numeric" type="number" id="limit" min="0" max="1048576" required value="520" aria-describedby="units"><span id="units">B</span></div>
+      <input type="range" id="range" min="0" max="1024" value="520" aria-label="Adjust byte limit">
+    </div>
+  </section>
+  <div id="problem" role="alert" hidden></div>
+  <div class="workspace">
+    <section aria-labelledby="sections-title" id="selection">
+      <div class="section-head">
+        <h2 id="sections-title">Sections <span id="total"></span></h2>
+        <button id="add"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>Add section</button>
+      </div>
+      <div id="entries"></div>
+      <p class="hint">Open a section to edit its text or priority. Pin anything that must stay.</p>
+    </section>
+    <section aria-labelledby="preview-title" id="preview">
+      <div class="section-head">
+        <h2 id="preview-title">Markdown</h2>
+        <div class="actions">
+          <button id="download" disabled>Save .md</button>
+          <button class="primary" id="copy" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 4V3H3v9h1"/></svg><span>Copy</span></button>
+        </div>
+      </div>
+      <div class="paper">
+        <pre tabindex="0" role="group" id="output" aria-label="Markdown output"></pre>
+        <div class="paper-bottom"><span id="score"></span><span>UTF-8 · Markdown</span></div>
+      </div>
+      <p class="hint" id="feedback" role="status">The limit counts bytes, including headings and blank lines.</p>
+      <a class="jump" href="#selection">Back to sections ↑</a>
+    </section>
+  </div>
+</main>
+<footer class="frame"><span>Runs in this tab. Save your work before leaving.</span><a href="https://github.com/gjmhandsome/context-budget">Source on GitHub ↗</a></footer>
+<dialog id="edit" aria-labelledby="edit-title">
+  <form id="editor">
+    <h2 id="edit-title">Edit section</h2>
+    <label for="title">Section title</label>
+    <input id="title" name="title" type="text" maxlength="120" required autofocus>
+    <label for="body">Text</label>
+    <textarea id="body" name="body" rows="6" required></textarea>
+    <div class="properties">
+      <div><label for="priority">Priority</label><select id="priority" name="priority">
+        <option value="1">1 · Lowest</option><option value="2">2</option><option value="3">3</option>
+        <option value="4">4</option><option value="5">5 · Highest</option>
+      </select></div>
+      <div><label for="mode">Selection</label><select id="mode" name="mode">
+        <option value="pin">Pin</option><option value="auto">Auto</option><option value="skip">Skip</option>
+      </select></div>
+    </div>
+    <p id="edit-error" role="alert" hidden></p>
+    <div class="controls"><button type="button" class="danger" id="remove">Remove</button><button type="button" id="cancel">Cancel</button><button class="primary" type="submit">Apply</button></div>
+  </form>
+</dialog>
+<dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title">How it works</h2>
+  <p>Use this planner for a Markdown payload with a fixed UTF-8 byte cap. It does not estimate model tokens.</p>
+  <ol>
+    <li><b>Pin</b> essential instructions and evidence. If they exceed your limit, export pauses until you resolve the shortfall.</li>
+    <li><b>Auto</b> chooses the combination with the highest total priority, then fewer bytes, then earlier sections. <b>Skip</b> leaves a section out.</li>
+    <li>Edit a section to change its priority from 1 to 5. Section order is preserved. Headings and final blank lines count.</li>
+  </ol>
+  <p>Try 350 B on the sample. The hold policy disappears. Pin it and check which other details fit.</p>
+  <p><b>Save project</b> keeps every section as JSON. <b>Save .md</b> keeps only the selection. Nothing is uploaded or stored after you close the tab.</p>
+  <div class="controls"><button class="primary" id="close-guide">Got it</button></div>
+</dialog>
+</body>
+</html>

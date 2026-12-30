@@ -2,7 +2,17 @@
 
 Choose whole Markdown sections for a request with a hard UTF-8 byte limit. Pin the parts a reader must have. The rest compete for space by priority. The output stays in the order you wrote it.
 
-[Example input](docs/example.json) · [Selection algorithm](docs/pack.mjs) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Open the workbench](https://gjmhandsome.github.io/context-budget/) · [Example input](docs/example.json) · [Selection algorithm](docs/pack.mjs) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+
+![The planner includes four complete sections within 520 bytes.](qa/workbench.png)
+
+## Try it in your browser
+
+Open the [workbench](https://gjmhandsome.github.io/context-budget/), change the byte limit to **350** and switch **Hold policy** to **Pin**. The request, policy and existing test now take **349 B**. The proposed code has been left out. Raise the limit to **361** to fit the request, policy and code together.
+
+Open any title to edit a section. **Save project** downloads the entire project as JSON, including skipped sections. **Save .md** downloads the selected Markdown. The workbench keeps ten changes for Undo in the current tab. Save a JSON file before you leave. No project contents are sent to a server or written to browser storage.
+
+For exact bytes use the Markdown download. Clipboard software can convert line endings, and manually editing a body normalizes its line endings to LF. An unchanged body retains the original CRLF or LF.
 
 ## Try it in a terminal
 
@@ -41,7 +51,7 @@ Save a UTF-8 JSON file like this one.
 ```
 
 - `limit` is an integer from 0 to 1,048,576. `--limit N` overrides it for one run.
-- Provide up to 120 sections. Each needs a unique ID of 1–48 ASCII letters, digits, underscores or hyphens, a single-line title up to 120 UTF-16 units, nonblank text and an integer priority from 1 to 5. Keep the input and its compact JSON with explicit modes within 2 MiB.
+- Provide up to 120 sections. Each needs a unique ID of 1–48 ASCII letters, digits, underscores or hyphens, a single-line title up to 120 UTF-16 units, nonblank text and an integer priority from 1 to 5. Keep the input and its compact JSON with explicit modes within 2 MiB. Validation reserves room for seven limit digits and four-letter modes when you edit the project.
 - Use `pin` for required content, `skip` to exclude a section, or `auto` (default) to let the optimizer decide. Unknown fields and invalid Unicode are rejected.
 - Every included section contributes exactly `## title\ntext\n\n`, including the last blank line. The CLI preserves line endings in the JSON strings. There is no extra line added on stdout.
 - `--report` prints a JSON summary with IDs, sizes, reasons, the total score, bytes required for pins and any shortfall. It omits titles and bodies. IDs may still identify sensitive material.
@@ -73,7 +83,17 @@ This measures the UTF-8 bytes of the **Markdown payload**. Model token counts, H
 ```sh
 npm ci --ignore-scripts
 npm run verify
+npm start
 ```
+
+Visit [the local editor](http://127.0.0.1:4173/) after starting the server. Set the PORT environment variable to use a different port. No build is required. To run the UI tests, install Google Chrome and run these commands in a separate terminal from the repository root. The suite starts its own loopback server.
+
+```sh
+npm ci --prefix qa --ignore-scripts
+npm test --prefix qa
+```
+
+The [browser suite](qa/browser.mjs) checks seven viewport widths, keyboard editing, JSON round trips, blocked exports, bytes against the CLI, local-only file processing and automated accessibility rules. It also checks recovery when the bundled sample cannot be parsed.
 
 The verification suite includes strict TypeScript checks on the JavaScript sources, CLI error tests and a seeded comparison with exhaustive enumeration across 300 small projects. See the [test oracle](tests/pack.test.mjs).
 
